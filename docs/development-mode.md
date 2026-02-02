@@ -22,8 +22,8 @@ This guide explains how to install Clawdbot in **development mode**, where the a
 
 ```bash
 # Clone the ansible installer
-git clone https://github.com/pasogott/clawdbot-ansible.git
-cd clawdbot-ansible
+git clone https://github.com/openclaw/openclaw-ansible.git
+cd openclaw-ansible
 
 # Run in development mode
 ./run-playbook.sh -e clawdbot_install_mode=development
@@ -36,8 +36,8 @@ cd clawdbot-ansible
 sudo apt update && sudo apt install -y ansible git
 
 # Clone repository
-git clone https://github.com/pasogott/clawdbot-ansible.git
-cd clawdbot-ansible
+git clone https://github.com/openclaw/openclaw-ansible.git
+cd openclaw-ansible
 
 # Install collections
 ansible-galaxy collection install -r requirements.yml
@@ -51,15 +51,15 @@ ansible-playbook playbook.yml --ask-become-pass -e clawdbot_install_mode=develop
 ### Directory Structure
 
 ```
-/home/clawdbot/
-├── .clawdbot/              # Configuration directory
+/home/openclaw/
+├── .openclaw/              # Configuration directory
 │   ├── sessions/
 │   ├── credentials/
 │   ├── data/
 │   └── logs/
 ├── .local/
 │   ├── bin/
-│   │   └── clawdbot       # Symlink -> ~/code/clawdbot/bin/clawdbot.js
+│   │   └── openclaw       # Symlink -> ~/code/openclaw/bin/clawdbot.js
 │   └── share/pnpm/
 └── code/
     └── clawdbot/          # Git repository
@@ -83,7 +83,7 @@ The Ansible playbook performs these steps:
 2. **Clone repository**
    ```bash
    cd ~/code
-   git clone https://github.com/clawdbot/clawdbot.git
+   git clone https://github.com/openclaw/openclaw.git
    ```
 
 3. **Install dependencies**
@@ -194,7 +194,7 @@ You can customize the development installation:
 ```yaml
 # In playbook or command line
 clawdbot_install_mode: "development"
-clawdbot_repo_url: "https://github.com/clawdbot/clawdbot.git"
+clawdbot_repo_url: "https://github.com/openclaw/openclaw.git"
 clawdbot_repo_branch: "main"
 clawdbot_code_dir: "/home/clawdbot/code"
 clawdbot_repo_dir: "/home/clawdbot/code/clawdbot"
@@ -428,4 +428,4 @@ DEBUG=clawdbot:* clawdbot gateway
 - [Main README](../README.md)
 - [Security Architecture](security.md)
 - [Troubleshooting Guide](troubleshooting.md)
-- [Clawdbot Repository](https://github.com/clawdbot/clawdbot)
+- [Openclaw Repository](https://github.com/openclaw/openclaw)
