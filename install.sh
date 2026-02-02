@@ -12,7 +12,10 @@ if [ -z "$COLORTERM" ]; then
     export COLORTERM=truecolor
 fi
 
-REPO_URL="https://raw.githubusercontent.com/pasogott/clawdbot-ansible/main"
+REPO_OWNER="${REPO_OWNER:-ivozilkenat}"
+REPO_NAME="${REPO_NAME:-moltbot-ansible}"
+REPO_BRANCH="${REPO_BRANCH:-main}"
+REPO_URL="https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REPO_BRANCH}"
 PLAYBOOK_URL="${REPO_URL}/playbook.yml"
 TEMP_DIR=$(mktemp -d)
 
@@ -43,27 +46,22 @@ else
     exit 1
 fi
 
-# Check if running as root or with sudo access
-if [ "$EUID" -eq 0 ]; then
-    echo -e "${GREEN}Running as root.${NC}"
-    SUDO=""
-    ANSIBLE_EXTRA_VARS="-e ansible_become=false"
-else
-    if ! command -v sudo &> /dev/null; then
-        echo -e "${RED}Error: sudo is not installed. Please install sudo or run as root.${NC}"
-        exit 1
-    fi
-    SUDO="sudo"
-    ANSIBLE_EXTRA_VARS="--ask-become-pass"
+# Require root
+if [ "$EUID" -ne 0 ]; then
+    echo -e "${RED}Error: This script must be run as root.${NC}"
+    echo -e "${YELLOW}Usage: curl -fsSL ... | sudo bash -s -- [options]${NC}"
+    exit 1
 fi
+echo -e "${GREEN}Running as root.${NC}"
+ANSIBLE_EXTRA_VARS="-e ansible_become=false"
 
 echo -e "${GREEN}[1/4] Checking prerequisites...${NC}"
 
 # Check if Ansible is installed
 if ! command -v ansible-playbook &> /dev/null; then
     echo -e "${YELLOW}Ansible not found. Installing...${NC}"
-    $SUDO apt-get update -qq
-    $SUDO apt-get install -y ansible
+    apt-get update -qq
+    apt-get install -y ansible
     echo -e "${GREEN}✓ Ansible installed${NC}"
 else
     echo -e "${GREEN}✓ Ansible already installed${NC}"
@@ -76,13 +74,67 @@ cd "$TEMP_DIR"
 
 # For simplicity, we'll clone the entire repo
 echo "Cloning repository..."
-git clone https://github.com/pasogott/clawdbot-ansible.git
-cd clawdbot-ansible
+git clone "https://github.com/${REPO_OWNER}/${REPO_NAME}.git"
+cd "${REPO_NAME}"
 
 echo -e "${GREEN}✓ Playbook downloaded${NC}"
 
 echo -e "${GREEN}[3/5] Installing Ansible collections...${NC}"
 ansible-galaxy collection install -r requirements.yml
+
+# Parse command line arguments
+TS_AUTHKEY=""
+TS_HOSTNAME=""
+TS_LOGIN_SERVER=""
+GATEWAY_TOKEN=""
+GATEWAY_BIND=""
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --ts-authkey)
+            TS_AUTHKEY="$2"
+            shift 2
+            ;;
+        --ts-hostname)
+            TS_HOSTNAME="$2"
+            shift 2
+            ;;
+        --ts-login-server)
+            TS_LOGIN_SERVER="$2"
+            shift 2
+            ;;
+        --gateway-token)
+            GATEWAY_TOKEN="$2"
+            shift 2
+            ;;
+        --gateway-bind)
+            GATEWAY_BIND="$2"
+            shift 2
+            ;;
+        *)
+            echo -e "${RED}Unknown option: $1${NC}"
+            echo "Usage: $0 [--ts-authkey KEY] [--ts-hostname NAME] [--ts-login-server URL] [--gateway-token TOKEN] [--gateway-bind MODE]"
+            exit 1
+            ;;
+    esac
+done
+
+# Build extra vars for Ansible
+if [ -n "$TS_AUTHKEY" ]; then
+    ANSIBLE_EXTRA_VARS="$ANSIBLE_EXTRA_VARS -e tailscale_authkey=$TS_AUTHKEY"
+fi
+if [ -n "$TS_HOSTNAME" ]; then
+    ANSIBLE_EXTRA_VARS="$ANSIBLE_EXTRA_VARS -e tailscale_hostname=$TS_HOSTNAME"
+fi
+if [ -n "$TS_LOGIN_SERVER" ]; then
+    ANSIBLE_EXTRA_VARS="$ANSIBLE_EXTRA_VARS -e tailscale_login_server=$TS_LOGIN_SERVER"
+fi
+if [ -n "$GATEWAY_TOKEN" ]; then
+    ANSIBLE_EXTRA_VARS="$ANSIBLE_EXTRA_VARS -e clawdbot_gateway_token=$GATEWAY_TOKEN"
+fi
+if [ -n "$GATEWAY_BIND" ]; then
+    ANSIBLE_EXTRA_VARS="$ANSIBLE_EXTRA_VARS -e clawdbot_gateway_bind=$GATEWAY_BIND"
+fi
 
 echo -e "${GREEN}[4/5] Running Ansible playbook...${NC}"
 if [ "$EUID" -ne 0 ]; then

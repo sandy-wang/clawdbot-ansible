@@ -1,7 +1,7 @@
 # Clawdbot Ansible Installer
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Lint](https://github.com/pasogott/clawdbot-ansible/actions/workflows/lint.yml/badge.svg)](https://github.com/pasogott/clawdbot-ansible/actions/workflows/lint.yml)
+[![Lint](https://github.com/ivozilkenat/moltbot-ansible/actions/workflows/lint.yml/badge.svg)](https://github.com/ivozilkenat/moltbot-ansible/actions/workflows/lint.yml)
 [![Ansible](https://img.shields.io/badge/Ansible-2.14+-blue.svg)](https://www.ansible.com/)
 [![Multi-OS](https://img.shields.io/badge/OS-Debian%20%7C%20Ubuntu%20%7C%20macOS-orange.svg)](https://www.debian.org/)
 
@@ -20,12 +20,49 @@ Automated, hardened installation of [Clawdbot](https://github.com/clawdbot/clawd
 
 ## Quick Start
 
-### Release Mode (Recommended)
+### Automated Install (Recommended)
 
-Install the latest stable version from npm:
+One-liner install with Tailscale auto-connect:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/pasogott/clawdbot-ansible/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ivozilkenat/moltbot-ansible/main/install.sh | sudo bash -s -- \
+  --ts-authkey YOUR_TAILSCALE_AUTHKEY \
+  --ts-hostname YOUR_HOSTNAME
+```
+
+This will:
+- Install all dependencies (Docker, Node.js, pnpm, etc.)
+- Connect to Tailscale (using Headscale at vpn.ivo-zilkenat.de)
+- Configure and start the Clawdbot gateway on port 18789
+
+### Parameters
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `--ts-authkey` | (optional) | Tailscale auth key - if not provided, Tailscale is installed but not connected |
+| `--ts-hostname` | system hostname | Hostname for this machine in Tailnet |
+| `--ts-login-server` | `https://vpn.ivo-zilkenat.de` | Custom login server URL |
+| `--gateway-bind` | `lan` | Gateway bind mode: `lan`, `loopback`, `tailnet` |
+| `--gateway-token` | (auto-generated) | Specific gateway token |
+
+**Note:** If `--ts-authkey` is not provided, Tailscale will be installed but you must connect manually with:
+```bash
+sudo tailscale up --login-server https://vpn.ivo-zilkenat.de
+```
+
+### After Installation
+
+```bash
+sudo su - clawdbot
+clawdbot onboard --no-install-daemon
+```
+
+### Basic Install (No Tailscale)
+
+Install the latest stable version from npm without Tailscale auto-connect:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ivozilkenat/moltbot-ansible/main/install.sh | sudo bash
 ```
 
 ### Development Mode
@@ -34,8 +71,8 @@ Install from source for development or testing:
 
 ```bash
 # Clone the installer
-git clone https://github.com/pasogott/clawdbot-ansible.git
-cd clawdbot-ansible
+git clone https://github.com/ivozilkenat/moltbot-ansible.git
+cd moltbot-ansible
 
 # Install in development mode
 ansible-playbook playbook.yml --ask-become-pass -e clawdbot_install_mode=development
@@ -52,42 +89,52 @@ ansible-playbook playbook.yml --ask-become-pass -e clawdbot_install_mode=develop
 
 ## Post-Install
 
-After installation completes, switch to the clawdbot user:
+After installation completes, the gateway is **automatically configured and running**.
+
+The playbook:
+- Deploys the config to `~/.clawdbot/clawdbot.json`
+- Installs and starts the gateway daemon
+- Generates an auth token (shown in the playbook output)
+
+Switch to the clawdbot user to see the dashboard URL and token:
 
 ```bash
 sudo su - clawdbot
 ```
 
-Then run the quick-start onboarding wizard:
+The dashboard URL and auth token are displayed on login.
+
+### Next Steps
+
+1. **Open the dashboard** in your browser (URL shown on login)
+2. **Paste the auth token** in dashboard settings
+3. **Connect a messaging provider**:
 
 ```bash
-clawdbot onboard --install-daemon
-```
-
-This will:
-- Guide you through the setup wizard
-- Configure your messaging provider (WhatsApp/Telegram/Signal)
-- Install and start the daemon service
-
-### Alternative Manual Setup
-
-```bash
-# Configure manually
-clawdbot configure
-
-# Login to provider
+# Login to WhatsApp/Telegram/Signal
 clawdbot providers login
-
-# Test gateway
-clawdbot gateway
-
-# Install as daemon
-clawdbot daemon install
-clawdbot daemon start
 
 # Check status
 clawdbot status
 clawdbot logs
+```
+
+### Manual Setup (Alternative)
+
+If you prefer manual configuration or need to reconfigure:
+
+```bash
+# Interactive wizard (overwrites existing config)
+clawdbot onboard --install-daemon
+
+# Or configure manually
+clawdbot configure
+
+# Manage gateway service
+clawdbot gateway install
+clawdbot gateway start
+clawdbot gateway restart
+clawdbot gateway stop
 ```
 
 ## Installation Modes
@@ -119,6 +166,79 @@ Enable with: `-e clawdbot_install_mode=development`
 - **Systemd hardening**: NoNewPrivileges, PrivateTmp
 
 Verify: `nmap -p- YOUR_SERVER_IP` should show only port 22 open.
+
+## Reverse Proxy Configuration
+
+This installer configures Clawdbot to work behind a reverse proxy (like Traefik) by default.
+
+### Default Network Access
+
+The gateway is accessible from:
+- **Tailscale**: `100.64.0.0/32` (your Traefik proxy host)
+- **Local Network**: `192.168.1.0/24`
+
+### Gateway Settings
+
+By default, the gateway:
+- Binds to `0.0.0.0:18789` (all interfaces)
+- Trusts `X-Forwarded-*` headers from configured proxies
+- UFW allows port 18789 from trusted networks only
+
+### Customizing Network Access
+
+Override in your vars.yml or command line:
+
+```yaml
+# Custom trusted networks (for UFW firewall rules)
+clawdbot_allowed_networks:
+  - { ip: "100.64.0.0/10", comment: "All Tailscale IPs" }
+  - { ip: "10.0.0.0/8", comment: "Private network" }
+
+# Custom trusted proxies for X-Forwarded headers
+clawdbot_trusted_proxies:
+  - "100.64.0.0/10"
+  - "10.0.0.0/8"
+```
+
+### Proxy on Same Machine (localhost only)
+
+If your reverse proxy runs on the **same host** as Clawdbot:
+
+```yaml
+# Only accept connections from localhost
+clawdbot_gateway_bind: "127.0.0.1"
+clawdbot_behind_proxy: true
+clawdbot_trusted_proxies:
+  - "127.0.0.1"
+```
+
+### No Proxy (direct access)
+
+If not using a reverse proxy at all:
+
+```yaml
+clawdbot_gateway_bind: "0.0.0.0"
+clawdbot_behind_proxy: false
+```
+
+### Traefik Example
+
+Example Traefik configuration for routing to Clawdbot:
+
+```yaml
+http:
+  routers:
+    clawdbot:
+      rule: "Host(`clawdbot.yourdomain.com`)"
+      service: clawdbot
+      tls:
+        certResolver: letsencrypt
+  services:
+    clawdbot:
+      loadBalancer:
+        servers:
+          - url: "http://clawdbot-host:18789"
+```
 
 ## Documentation
 
@@ -171,8 +291,8 @@ Verify: `nmap -p- YOUR_SERVER_IP` should show only port 22 open.
 sudo apt update && sudo apt install -y ansible git
 
 # Clone repository
-git clone https://github.com/pasogott/clawdbot-ansible.git
-cd clawdbot-ansible
+git clone https://github.com/ivozilkenat/moltbot-ansible.git
+cd moltbot-ansible
 
 # Install Ansible collections
 ansible-galaxy collection install -r requirements.yml
@@ -246,6 +366,8 @@ Edit `roles/clawdbot/defaults/main.yml` before running the playbook.
 | `clawdbot_repo_url` | `https://github.com/clawdbot/clawdbot.git` | Git repository (dev mode) |
 | `clawdbot_repo_branch` | `main` | Git branch (dev mode) |
 | `tailscale_authkey` | `""` | Tailscale auth key for auto-connect |
+| `tailscale_hostname` | system hostname | Hostname in Tailnet |
+| `tailscale_login_server` | `https://vpn.ivo-zilkenat.de` | Headscale/login server URL |
 | `nodejs_version` | `22.x` | Node.js version to install |
 
 See [`roles/clawdbot/defaults/main.yml`](roles/clawdbot/defaults/main.yml) for the complete list.
@@ -282,4 +404,4 @@ MIT - see [LICENSE](LICENSE)
 ## Support
 
 - Clawdbot: https://github.com/clawdbot/clawdbot
-- This installer: https://github.com/pasogott/clawdbot-ansible/issues
+- This installer: https://github.com/ivozilkenat/moltbot-ansible/issues

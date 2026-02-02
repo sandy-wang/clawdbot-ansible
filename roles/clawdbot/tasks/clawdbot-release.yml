@@ -9,20 +9,40 @@
   become_user: "{{ clawdbot_user }}"
   environment:
     PNPM_HOME: "{{ clawdbot_home }}/.local/share/pnpm"
-    PATH: "{{ clawdbot_home }}/.local/bin:/home/linuxbrew/.linuxbrew/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+    PATH: "{{ clawdbot_path }}"
     HOME: "{{ clawdbot_home }}"
   register: clawdbot_install
   changed_when: "'Already up to date' not in clawdbot_install.stdout"
 
 - name: Verify clawdbot installation
   ansible.builtin.shell:
-    cmd: "{{ clawdbot_home }}/.local/bin/clawdbot --version"
+    cmd: "{{ clawdbot_home }}/.local/share/pnpm/clawdbot --version"
     executable: /bin/bash
   become: true
   become_user: "{{ clawdbot_user }}"
+  environment:
+    PNPM_HOME: "{{ clawdbot_home }}/.local/share/pnpm"
+    PATH: "{{ clawdbot_path }}"
+    HOME: "{{ clawdbot_home }}"
   register: clawdbot_version
   changed_when: false
 
 - name: Display installed Clawdbot version (release)
   ansible.builtin.debug:
     msg: "✅ Clawdbot installed from npm: {{ clawdbot_version.stdout }}"
+
+- name: Ensure clawdbot .local directory has correct ownership
+  ansible.builtin.file:
+    path: "{{ clawdbot_home }}/.local"
+    state: directory
+    owner: "{{ clawdbot_user }}"
+    group: "{{ clawdbot_user }}"
+    recurse: true
+
+- name: Ensure clawdbot config directory has correct ownership and permissions
+  ansible.builtin.file:
+    path: "{{ clawdbot_home }}/.clawdbot"
+    state: directory
+    owner: "{{ clawdbot_user }}"
+    group: "{{ clawdbot_user }}"
+    mode: '0700'

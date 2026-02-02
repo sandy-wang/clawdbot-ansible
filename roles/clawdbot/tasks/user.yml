@@ -1,33 +1,35 @@
 ---
+- name: Install zsh before user creation
+  ansible.builtin.apt:
+    name: zsh
+    state: present
+    update_cache: true
+  when: ansible_os_family == 'Debian'
+
 - name: Create clawdbot system user
   ansible.builtin.user:
-    name: clawdbot
+    name: "{{ clawdbot_user }}"
     comment: "Clawdbot Service User"
     system: true
-    shell: /bin/bash
+    shell: /usr/bin/zsh
     create_home: true
-    home: /home/clawdbot
+    home: "{{ clawdbot_home }}"
     state: present
 
 - name: Add clawdbot user to sudoers with NOPASSWD
   ansible.builtin.copy:
-    dest: /etc/sudoers.d/clawdbot
+    dest: /etc/sudoers.d/{{ clawdbot_user }}
     mode: '0440'
     owner: root
     group: root
     content: |
-      # Allow clawdbot user to run sudo without password
-      clawdbot ALL=(ALL) NOPASSWD: ALL
+      # Allow {{ clawdbot_user }} user to run sudo without password
+      {{ clawdbot_user }} ALL=(ALL) NOPASSWD: ALL
     validate: /usr/sbin/visudo -cf %s
-
-- name: Set clawdbot user as primary user for installation
-  ansible.builtin.set_fact:
-    clawdbot_user: clawdbot
-    clawdbot_home: /home/clawdbot
 
 # Fix DBus issues for systemd user services
 - name: Get clawdbot user ID
-  ansible.builtin.command: id -u clawdbot
+  ansible.builtin.command: id -u {{ clawdbot_user }}
   register: clawdbot_uid
   changed_when: false
   when: ansible_os_family == 'Debian'
@@ -38,7 +40,7 @@
   when: ansible_os_family == 'Debian'
 
 - name: Enable lingering for clawdbot user (allows systemd user services without login)
-  ansible.builtin.command: loginctl enable-linger clawdbot
+  ansible.builtin.command: loginctl enable-linger {{ clawdbot_user }}
   changed_when: false
   when: ansible_os_family == 'Debian'
 
@@ -46,9 +48,23 @@
   ansible.builtin.file:
     path: "/run/user/{{ clawdbot_uid.stdout }}"
     state: directory
-    owner: clawdbot
-    group: clawdbot
+    owner: "{{ clawdbot_user }}"
+    group: "{{ clawdbot_user }}"
     mode: '0700'
+  when: ansible_os_family == 'Debian'
+
+- name: Start systemd user instance for clawdbot (creates D-Bus socket)
+  ansible.builtin.systemd:
+    name: "user@{{ clawdbot_uid.stdout }}.service"
+    state: started
+    scope: system
+  when: ansible_os_family == 'Debian'
+
+- name: Wait for D-Bus socket to be available
+  ansible.builtin.wait_for:
+    path: "/run/user/{{ clawdbot_uid.stdout }}/bus"
+    state: present
+    timeout: 30
   when: ansible_os_family == 'Debian'
 
 - name: Store clawdbot UID as fact for later use
@@ -61,13 +77,13 @@
   ansible.builtin.file:
     path: "{{ clawdbot_home }}/.ssh"
     state: directory
-    owner: clawdbot
-    group: clawdbot
+    owner: "{{ clawdbot_user }}"
+    group: "{{ clawdbot_user }}"
     mode: '0700'
 
 - name: Add SSH authorized keys for clawdbot user
   ansible.builtin.authorized_key:
-    user: clawdbot
+    user: "{{ clawdbot_user }}"
     state: present
     key: "{{ item }}"
   loop: "{{ clawdbot_ssh_keys }}"
@@ -83,30 +99,20 @@
     msg: "⚠️  No SSH keys configured. Set 'clawdbot_ssh_keys' variable to allow SSH access."
   when: clawdbot_ssh_keys | length == 0
 
-- name: Set XDG_RUNTIME_DIR in .bashrc for clawdbot user
-  ansible.builtin.lineinfile:
-    path: /home/clawdbot/.bashrc
-    line: 'export XDG_RUNTIME_DIR=/run/user/$(id -u)'
-    state: present
-    create: true
-    owner: clawdbot
-    group: clawdbot
-    mode: '0644'
-  when: ansible_os_family == 'Debian'
+# Ensure clawdbot home directory has correct ownership
+- name: Ensure clawdbot home directory ownership
+  ansible.builtin.file:
+    path: "{{ clawdbot_home }}"
+    state: directory
+    owner: "{{ clawdbot_user }}"
+    group: "{{ clawdbot_user }}"
+    recurse: true
 
-- name: Set DBUS_SESSION_BUS_ADDRESS in .bashrc for clawdbot user
-  ansible.builtin.blockinfile:
-    path: /home/clawdbot/.bashrc
-    marker: "# {mark} ANSIBLE MANAGED BLOCK - DBus config"
-    block: |
-      # DBus session bus configuration
-      if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
-        if [ -f "${XDG_RUNTIME_DIR}/bus" ]; then
-          export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
-        fi
-      fi
-    create: true
-    owner: clawdbot
-    group: clawdbot
-    mode: '0644'
+- name: Ensure Homebrew directory ownership (Linux)
+  ansible.builtin.file:
+    path: /home/linuxbrew
+    state: directory
+    owner: "{{ clawdbot_user }}"
+    group: "{{ clawdbot_user }}"
+    mode: '0755'
   when: ansible_os_family == 'Debian'
