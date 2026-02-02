@@ -47,6 +47,22 @@
         msg: "✅ System packages updated and upgraded"
       when: is_debian and apt_upgrade_result.changed
 
+    - name: Install required build packages (Debian/Ubuntu)
+      ansible.builtin.apt:
+        name:
+          - build-essential
+          - procps
+          - curl
+          - file
+          - git
+        state: present
+      when: is_debian
+
+    - name: Display installed packages results
+      ansible.builtin.debug:
+        msg: "✅ Required build packages installed"
+      when: is_debian
+
     - name: Check if running as root
       ansible.builtin.command: id -u
       register: user_id

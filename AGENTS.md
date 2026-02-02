@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Ansible playbook for automated, hardened Clawdbot installation on Debian/Ubuntu systems.
+Ansible playbook for automated, hardened Openclaw installation on Debian/Ubuntu systems.
 
 ## Key Principles
 
@@ -171,5 +171,5 @@ Clean lifecycle, auto-start, logging integration.
 
 ## Support Channels
 
-- Clawdbot issues: https://github.com/clawdbot/clawdbot
-- This installer: https://github.com/pasogott/clawdbot-ansible
+- Openclaw issues: https://github.com/openclaw/openclaw
+- This installer: https://github.com/openclaw/openclaw-ansible
