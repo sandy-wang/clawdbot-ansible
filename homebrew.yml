@@ -1,0 +1,44 @@
+---
+- name: Configure Linux host with Homebrew
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: true # Needed for system package installation
+    
+  tasks:
+    - name: Install required system dependencies (e.g., for Debian/Ubuntu)
+      ansible.builtin.apt:
+        name:
+          - build-essential
+          - curl
+          - git
+          - tar
+        state: present
+      # Replace 'ansible.builtin.apt' with your distribution's package manager
+      # module (e.g., 'ansible.builtin.dnf' or 'ansible.builtin.yum') if needed.
+      when: ansible_pkg_mgr == "apt" or ansible_os_family == "Debian"
+
+    - name: Check if Homebrew is already installed
+      ansible.builtin.stat:
+        path: "/home/linuxbrew/.linuxbrew/bin/brew"
+      register: brew_stat
+      become: false # Homebrew should not be run as root
+
+    - name: Run the Homebrew installation script
+      ansible.builtin.shell:
+        cmd: '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
+        creates: "/home/linuxbrew/.linuxbrew/bin/brew" # Only runs if brew isn't found
+      when: not brew_stat.stat.exists
+      become: false
+
+    # Note: For the 'community.general.homebrew' module to work,
+    # you may need to install the collection:
+    # `ansible-galaxy collection install community.general`
+    - name: Install a package (formula) using Homebrew
+      community.general.homebrew:
+        name: htop
+        state: present
+      become: false
+      environment:
+        # Ensure the script can find the brew executable
+        PATH: "/home/linuxbrew/.linuxbrew/bin:{{ ansible_env.PATH }}"
