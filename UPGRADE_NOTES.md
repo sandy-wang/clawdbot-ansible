@@ -1,3 +1,96 @@
+# Upgrade Notes
+
+## Version 0.5.0 - OpenClaw Transition
+
+### Overview
+
+Version 0.5.0 marks the transition of this project from **ClawdBot Ansible** to **OpenClaw Ansible**. While the core automation remains based on the excellent foundation provided by the original project, this version introduces full branding for [OpenClaw](https://openclaw.ai), updated CLI commands, and a new versioning scheme starting from 0.5.0.
+
+*Credit: This project is a continuation and rebranding of the ClawdBot Ansible repository. We thank the original contributors for their work on the initial automation framework.*
+
+### Key Changes
+
+This release completes the rebrand. All commands, paths, variables, and documentation have been updated to the OpenClaw standard.
+
+| Element | Old (ClawdBot) | New (OpenClaw) |
+|---------|----------------|----------------|
+| CLI Command | `clawdbot` | `openclaw` |
+| Home Dir | `/home/clawdbot` | `/home/openclaw` |
+| Config Dir | `~/.clawdbot/` | `~/.openclaw/` |
+| Config File | `clawdbot.json` | `openclaw.json` |
+| Gateway | `daemon` | `gateway` |
+| Channels | `providers` | `channels` |
+| URL | `docs.clawd.bot` | `docs.openclaw.ai` |
+
+### New Features in v0.5.0
+
+Beyond the rebrand, this version includes several new features and improvements:
+
+#### Tailscale Integration
+- Auto-connect with authkey support
+- SSH flag for Tailscale connection
+- Gateway configuration for Tailnet access
+
+#### Gateway Enhancements
+- Auto-generate gateway auth token if not set
+- Auto-start daemon option after installation
+- Configurable allowed networks for firewall rules
+
+#### Security & Configuration
+- SSH hardening for Linux systems
+- Timezone configuration support
+- PATH configuration variables for the openclaw user
+
+#### Bug Fixes
+- Use `combine` filter for `ansible_env` to preserve existing variables
+- Add `become: false` to Homebrew installation task
+- Install `acl` package for privilege escalation on Linux
+- Use `ansible.posix.authorized_key` module for SSH key management
+- Resolved ansible-lint errors
+
+#### Build & Infrastructure
+- Minimum Ansible version updated to 9.x
+- CI versions pinned for stability
+- User creation moved to run first in task order
+
+### Variable Migration
+
+All Ansible variables have been renamed from `clawdbot_*` to `openclaw_*`. If you are using custom playbooks or inventory files, you must update your variables:
+
+```yaml
+# Old
+clawdbot_user: clawdbot
+clawdbot_install_mode: release
+
+# New
+openclaw_user: openclaw
+openclaw_install_mode: release
+```
+
+### Migration from ClawdBot
+
+If you are migrating from an existing ClawdBot installation, a fresh install is recommended to ensure all paths and permissions are correctly set up:
+
+1. **Stop the old daemon**: `sudo su - clawdbot -c "clawdbot daemon stop"`
+2. **Remove the old user**: `sudo userdel -r clawdbot`
+3. **Run the OpenClaw installer**:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/nachoparada/openclaw-ansible/main/install.sh | bash
+   ```
+4. **Onboard**: `sudo su - openclaw -c "openclaw onboard --install-gateway"`
+
+### Internal Structure Changes
+
+- Role renamed from `roles/clawdbot` to `roles/openclaw`.
+- All task files renamed from `clawdbot-*.yml` to `openclaw-*.yml`.
+- Templates updated to use `openclaw` naming and variables.
+
+---
+
+# Historical Upgrade Notes (ClawdBot Era)
+
+*The documentation below is preserved for historical context and technical reference regarding the original foundation of the automation framework.*
+
 # Upgrade Notes - Option A Implementation
 
 ## ✅ Completed Changes

@@ -1,6 +1,100 @@
-# Changelog - Multi-OS Support & Bug Fixes
+# Changelog 
 
-## [2.0.0] - 2025-01-09
+## [Unreleased]
+
+### 🔧 Improvements
+
+#### Installer and Docs
+- **Align install URLs**: Use `nachoparada/openclaw-ansible` consistently in `install.sh`
+- **Clarify install methods**: Recommend clone-and-run for variable overrides, keep one-liner for defaults only
+- **Move Ansible install**: `run-playbook.sh` now installs Ansible when missing, keeping installer logic in one place
+- **Move collection install**: `run-playbook.sh` now installs Ansible collections before running the playbook
+
+#### Node.js Installation
+- **Use native Ansible modules**: Replaced shell-based GPG key and repo setup with `get_url` and `apt_repository` modules for better idempotency and change detection
+- **Conditional apt cache update**: Only update apt cache when the NodeSource repository is newly added
+- **Use `community.general.npm` module**: Replaced command-based pnpm installation with the npm module for better idempotency
+
+#### Docker Installation (Linux)
+- **Use native Ansible modules**: Replaced shell-based GPG key and repo setup with `get_url` and `apt_repository` modules for better idempotency and change detection
+- **Conditional apt cache update**: Only update apt cache when the Docker repository is newly added
+- **Architecture mapping**: Added `aarch64` to `arm64` mapping for ARM64 support
+
+#### Tailscale Installation (Linux)
+- **Use native Ansible modules**: Replaced shell-based GPG key and repo setup with `get_url` and `apt_repository` modules for better idempotency and change detection
+- **Improved connection detection**: Parse `tailscale status --json` output to check `BackendState` instead of relying on exit codes
+- **Conditional apt cache update**: Only update apt cache when the Tailscale repository is newly added
+
+## [0.5.0] - 2026-02-01
+
+### 🚀 Initial OpenClaw Release
+
+This version represents the first release of the **OpenClaw Ansible** project, a continuation and rebranding of the original **ClawdBot Ansible** repository. 
+
+*Note: Versioning has been reset to 0.5.0 for this new project phase.*
+
+*Credit: This project is a continuation and rebranding of the [ClawdBot Ansible](https://github.com/clawdbot/clawdbot-ansible) repository. We thank the original contributors for their work on the initial automation framework.*
+
+### ✨ New Features
+
+#### Tailscale Integration
+- **Auto-connect with authkey**: Automatically connect to Tailscale using an auth key
+- **SSH flag support**: Enable Tailscale SSH during connection
+- **Tailnet access**: Gateway configuration for Tailnet access
+
+#### Gateway Enhancements
+- **Auto-generate auth token**: Gateway auth token is automatically generated if not set
+- **Auto-start daemon option**: Option to automatically start the gateway daemon after installation
+- **Configurable allowed networks**: Firewall rules for gateway access can be configured per network
+
+#### Security Improvements
+- **SSH hardening for Linux**: Added SSH security hardening configuration
+- **Timezone configuration**: Configurable system timezone
+
+#### Configuration Options
+- **PATH configuration variables**: Added variables to configure PATH for the openclaw user
+
+### 🐛 Bug Fixes
+
+- **Playbook**: Use `combine` filter for `ansible_env` to preserve existing environment variables
+- **Playbook**: Add `become: false` to Homebrew installation task
+- **Playbook**: Install `acl` package for privilege escalation on Linux
+- **User**: Use `ansible.posix.authorized_key` module for SSH key management
+- **Lint**: Resolved ansible-lint errors
+
+### 🔧 Refactoring & Build
+
+- **Rebranding**: Complete rebrand from ClawdBot to OpenClaw (commands, paths, variables, docs)
+- **Task order**: Move user creation to run first in task order
+- **Ansible version**: Update minimum Ansible version to 9.x and pin CI versions
+
+### 📚 Documentation
+
+- All docs reference OpenClaw and new CLI commands
+- URLs updated to `docs.openclaw.ai`
+- GitHub URLs updated to `github.com/nachoparada/openclaw-ansible`
+- Lint badge updated to use `nachoparada/openclaw-ansible`
+
+### Files Renamed
+- `roles/clawdbot/` → `roles/openclaw/`
+- `tasks/clawdbot.yml` → `tasks/openclaw.yml`
+- `tasks/clawdbot-release.yml` → `tasks/openclaw-release.yml`
+- `tasks/clawdbot-development.yml` → `tasks/openclaw-development.yml`
+- `templates/clawdbot-host.service.j2` → `templates/openclaw-gateway.service.j2`
+- `templates/clawdbot-config.yml.j2` → `templates/openclaw-config.yml.j2`
+- `files/clawdbot-setup.sh` → `files/openclaw-setup.sh`
+
+### Variables Renamed
+All `clawdbot_*` variables renamed to `openclaw_*`:
+- `clawdbot_user` → `openclaw_user`
+- `clawdbot_home` → `openclaw_home`
+- `clawdbot_config_dir` → `openclaw_config_dir`
+- `clawdbot_install_mode` → `openclaw_install_mode`
+- `clawdbot_repo_url` → `openclaw_repo_url`
+
+---
+
+## [2.0.0] - 2025-01-09 (Historical - ClawdBot)
 
 ### 🎉 Major Changes
 
