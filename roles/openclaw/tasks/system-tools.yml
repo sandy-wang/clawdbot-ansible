@@ -1,0 +1,38 @@
+---
+# Main system tools orchestration - delegates to OS-specific tasks
+
+- name: Include Linux system tools installation
+  ansible.builtin.include_tasks: system-tools-linux.yml
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Include macOS system tools installation
+  ansible.builtin.include_tasks: system-tools-macos.yml
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Display unsupported OS warning
+  ansible.builtin.fail:
+    msg: "Unsupported OS family: {{ ansible_facts['os_family'] }}. Only Debian/Ubuntu and macOS are supported."
+  when: ansible_facts['os_family'] not in ['Debian', 'Darwin']
+
+# Common tasks for all operating systems
+
+- name: Configure git globally for openclaw user
+  community.general.git_config:
+    name: "{{ item.name }}"
+    scope: global
+    value: "{{ item.value }}"
+  become: true
+  become_user: "{{ clawdbot_user }}"
+  become_method: su
+  loop:
+    - { name: 'init.defaultBranch', value: 'main' }
+    - { name: 'pull.rebase', value: 'false' }
+    - { name: 'core.editor', value: 'vim' }
+    - { name: 'color.ui', value: 'auto' }
+    - { name: 'alias.st', value: 'status' }
+    - { name: 'alias.co', value: 'checkout' }
+    - { name: 'alias.br', value: 'branch' }
+    - { name: 'alias.ci', value: 'commit' }
+    - { name: 'alias.unstage', value: 'reset HEAD --' }
+    - { name: 'alias.last', value: 'log -1 HEAD' }
+    - { name: 'alias.lg', value: 'log --oneline --graph --decorate --all' }
